@@ -1,0 +1,26 @@
+#cloud-config
+users:
+  - name: ubuntu
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    groups: users, admin
+    shell: /bin/bash
+
+runcmd:
+  - apt update
+  - apt upgrade
+  - systemctl enable --now ssh
+  - ufw allow 22/tcp
+  - ufw allow 80/tcp
+  - ufw allow 443/tcp
+  - ufw enable
+  - apt install -y curl
+  - curl "https://packages.gitlab.com/install/repositories/gitlab/gitlab-ce/script.deb.sh" | bash
+  - EXTERNAL_URL="http://gitlab.local" GITLAB_ROOT_PASSWORD="strongpassword" apt install gitlab-ce
+  - |
+    gitlab-rails runner "token = User.find_by_username('root').personal_access_tokens.create(\
+    scopes: ['read_user', 'read_repository', 'create_runner', 'manage_runner'], \
+    name: 'Automation token', \
+    expires_at: 365.days.from_now); \
+    token.set_token('startup-token'); token.save!"

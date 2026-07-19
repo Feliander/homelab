@@ -1,0 +1,19 @@
+#cloud-config
+users:
+  - name: ubuntu
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    groups: users, admin
+    shell: /bin/bash
+
+runcmd:
+  - apt update
+  - apt upgrade
+  - curl -L "https://packages.gitlab.com/install/repositories/runner/gitlab-runner/script.deb.sh" | bash
+  - apt install -y gitlab-runner jq
+  - echo "192.168.125.20 gitlab.local" >> /etc/hosts
+  - |
+    RESPONSE=$(curl --request POST --header "PRIVATE-TOKEN: startup-token" --data "runner_type=instance_type" --url "http://gitlab.local/api/v4/user/runners")
+  - TOKEN=$(echo $RESPONSE | jq -r .token)
+  - gitlab-runner register --non-interactive --url "http://gitlab.local/" --token "$TOKEN" --executor "shell" --description "main-shell-runner"
